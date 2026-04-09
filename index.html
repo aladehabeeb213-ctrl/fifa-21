@@ -1,0 +1,246 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<title>Realistic Football Game</title>
+
+<style>
+body { margin: 0; overflow: hidden; }
+
+/* Field */
+#field {
+    width: 100vw;
+    height: 100vh;
+    position: relative;
+    background: url('https://i.imgur.com/3e5pP6A.jpg') center/cover no-repeat;
+}
+
+/* Crowd */
+#crowd {
+    position: absolute;
+    top: 0;
+    width: 100%;
+    height: 120px;
+    background: url('https://i.imgur.com/8QZ7Z8G.jpg') center/cover no-repeat;
+}
+
+/* Player images */
+.player {
+    width: 35px;
+    height: 35px;
+    border-radius: 50%;
+    position: absolute;
+    background-size: cover;
+    border: 2px solid white;
+}
+
+/* Ball */
+#ball {
+    width: 15px;
+    height: 15px;
+    background: white;
+    border-radius: 50%;
+    position: absolute;
+}
+
+/* Coach */
+#coach {
+    position: absolute;
+    bottom: 20px;
+    left: 20px;
+    width: 60px;
+}
+
+/* Goal */
+.goal {
+    position: absolute;
+    width: 10px;
+    height: 150px;
+    background: white;
+    top: 40%;
+}
+
+#goal1 { left: 0; }
+#goal2 { right: 0; }
+
+#score {
+    position: absolute;
+    top: 130px;
+    left: 20px;
+    color: white;
+    font-size: 24px;
+}
+</style>
+</head>
+
+<body>
+
+<div id="field">
+    <div id="crowd"></div>
+    <div id="ball"></div>
+    <div id="goal1" class="goal"></div>
+    <div id="goal2" class="goal"></div>
+    <img id="coach" src="https://i.imgur.com/1XK8ZQx.png">
+    <div id="score">0 - 0</div>
+</div>
+
+<!-- Sounds -->
+<audio id="kick" src="https://www.fesliyanstudios.com/play-mp3/387" preload="auto"></audio>
+<audio id="goal" src="https://www.fesliyanstudios.com/play-mp3/6821" preload="auto"></audio>
+<audio id="crowd" src="https://www.fesliyanstudios.com/play-mp3/667" preload="auto" loop></audio>
+
+<script>
+let field = document.getElementById("field");
+let ball = document.getElementById("ball");
+let scoreText = document.getElementById("score");
+
+let kickSound = document.getElementById("kick");
+let goalSound = document.getElementById("goal");
+let crowdSound = document.getElementById("crowd");
+crowdSound.play();
+
+// Sample player image (you can replace with real images)
+let playerImg = "https://i.imgur.com/QZ6f6Kx.png";
+
+// Create team
+function createTeam(startX) {
+    let team = [];
+    for (let i = 0; i < 5; i++) {
+        let p = document.createElement("div");
+        p.className = "player";
+        p.style.backgroundImage = "url(" + playerImg + ")";
+        p.style.left = (startX + i*40) + "px";
+        p.style.top = (200 + i*60) + "px";
+        field.appendChild(p);
+        team.push(p);
+    }
+    return team;
+}
+
+let team1 = createTeam(100);
+let team2 = createTeam(window.innerWidth - 300);
+
+let player = team1[2]; // controlled player
+
+// Ball
+let bx = window.innerWidth/2;
+let by = window.innerHeight/2;
+let vx = 0, vy = 0;
+
+// Controls
+document.addEventListener("keydown", e => {
+    let x = parseInt(player.style.left);
+    let y = parseInt(player.style.top);
+
+    if (e.key === "ArrowUp") y -= 8;
+    if (e.key === "ArrowDown") y += 8;
+    if (e.key === "ArrowLeft") x -= 8;
+    if (e.key === "ArrowRight") x += 8;
+
+    player.style.left = x + "px";
+    player.style.top = y + "px";
+
+    if (e.key === "p") passBall();
+    if (e.key === "s") shootBall();
+});
+
+// Pass
+function passBall(){
+    kickSound.currentTime = 0;
+    kickSound.play();
+
+    let mate = team1[Math.floor(Math.random()*team1.length)];
+    vx = (parseInt(mate.style.left) - bx)/10;
+    vy = (parseInt(mate.style.top) - by)/10;
+}
+
+// Shoot
+function shootBall(){
+    kickSound.currentTime = 0;
+    kickSound.play();
+    vx = 12;
+    vy = (Math.random()-0.5)*6;
+}
+
+let score1 = 0, score2 = 0;
+
+// Game loop
+setInterval(() => {
+    // Ball movement
+    bx += vx;
+    by += vy;
+    vx *= 0.96;
+    vy *= 0.96;
+
+    // Teammates support
+    team1.forEach(p => {
+        if (p !== player) {
+            let x = parseInt(p.style.left);
+            let y = parseInt(p.style.top);
+
+            if (Math.abs(x - bx) > 50) x += (bx > x ? 1 : -1);
+            if (Math.abs(y - by) > 50) y += (by > y ? 1 : -1);
+
+            p.style.left = x + "px";
+            p.style.top = y + "px";
+        }
+    });
+
+    // Opponents mark
+    team2.forEach((p,i) => {
+        let target = team1[i];
+        let x = parseInt(p.style.left);
+        let y = parseInt(p.style.top);
+
+        let tx = parseInt(target.style.left);
+        let ty = parseInt(target.style.top);
+
+        x += (tx > x ? 1 : -1);
+        y += (ty > y ? 1 : -1);
+
+        p.style.left = x + "px";
+        p.style.top = y + "px";
+    });
+
+    // Collision
+    [...team1, ...team2].forEach(p=>{
+        let x = parseInt(p.style.left);
+        let y = parseInt(p.style.top);
+
+        if(Math.abs(x-bx)<20 && Math.abs(y-by)<20){
+            vx += (bx-x)/5;
+            vy += (by-y)/5;
+        }
+    });
+
+    // Goals
+    if (bx < 10) {
+        score2++;
+        goalSound.currentTime = 0;
+        goalSound.play();
+        reset();
+    }
+
+    if (bx > window.innerWidth-10) {
+        score1++;
+        goalSound.currentTime = 0;
+        goalSound.play();
+        reset();
+    }
+
+    scoreText.innerText = score1 + " - " + score2;
+
+    // Update ball
+    ball.style.left = bx + "px";
+    ball.style.top = by + "px";
+
+}, 30);
+
+function reset(){
+    bx = window.innerWidth/2;
+    by = window.innerHeight/2;
+}
+</script>
+
+</body>
+</html>
